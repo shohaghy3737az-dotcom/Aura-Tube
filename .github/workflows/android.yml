@@ -27,15 +27,102 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Patch Flutter 3.24 compatibility in lib/main.dart
+      - name: Repair lib/main.dart syntax without losing features
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
+
           p = Path("lib/main.dart")
-          if p.exists():
-              s = p.read_text(encoding="utf-8", errors="ignore")
-              s = s.replace(".withValues(alpha:", ".withOpacity(")
-              p.write_text(s, encoding="utf-8")
+          if not p.exists():
+              raise SystemExit(0)
+
+          s = p.read_text(encoding="utf-8", errors="ignore")
+
+          # 1. Remove accidental workflow/YAML lines if pasted into main.dart
+          lines = s.splitlines()
+          cleaned = []
+          skip_yaml = False
+          for line in lines:
+              stripped = line.strip()
+              if stripped.startswith("- name: Write clean lib/main.dart") or stripped.startswith("cat <<'DART' > lib/main.dart"):
+                  skip_yaml = True
+                  continue
+              if skip_yaml and stripped == "DART":
+                  skip_yaml = False
+                  continue
+              if skip_yaml:
+                  continue
+              cleaned.append(line)
+          s = "\n".join(cleaned)
+
+          # 2. Ensure imports stay at the very top
+          import_lines = []
+          other_lines = []
+          for line in s.splitlines():
+              if re.match(r'^\s*import\s+[\'"][^\'"]+[\'"]\s*;', line):
+                  if line.strip() not in [x.strip() for x in import_lines]:
+                      import_lines.append(line.strip())
+              else:
+                  other_lines.append(line)
+          if import_lines:
+              s = "\n".join(import_lines) + "\n\n" + "\n".join(other_lines)
+
+          # 3. Fix Flutter 3.24 / Dart generic & API issues
+          s = s.replace(".withValues(alpha:", ".withOpacity(")
+          s = re.sub(
+              r'^\s*List>\s*commentsList\s*=\s*>\[\];\s*$',
+              '  List> commentsList = >[];',
+              s,
+              flags=re.M,
+          )
+          s = re.sub(
+              r'List>\s*=\s*>\[\]',
+              '>[]',
+              s,
+          )
+          s = s.replace(
+              "final rawComments = (map['comments'] as List?) ?? <dynamic>[];",
+              "final rawComments = (map['comments'] is List) ? (map['comments'] as List) : <dynamic>[];",
+          )
+          s = re.sub(
+              r'\binitialValue\s*:',
+              'value:',
+              s,
+          )
+
+          # 4. Ensure SessionStore.loadUser exists
+          if "static Future?> loadUser()" not in s and "class SessionStore" in s:
+              helper = """
+  static Future?> loadUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_userKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return null;
+  }
+"""
+              if "static Future<void> clearAll()" in s:
+                  s = re.sub(
+                      r'(static Future<void> clearAll\(\) async \{.*?\n  \})',
+                      r'\1\n' + helper,
+                      s,
+                      count=1,
+                      flags=re.S,
+                  )
+
+          # 5. Ensure non-void Future?> loadUser never falls off end
+          s = re.sub(
+              r'(if\s*\(raw\s*==\s*null\s*\|\|\s*raw\.isEmpty\)\s*)return\s*;',
+              r'\1return null;',
+              s,
+          )
+
+          p.write_text(s + "\n", encoding="utf-8")
           PY
 
       - name: Ensure Android platform files exist
