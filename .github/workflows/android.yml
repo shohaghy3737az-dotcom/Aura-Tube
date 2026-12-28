@@ -1,54 +1,36 @@
-name: Build Aura Tube APK
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.24.0'
-          channel: stable
-
-      - name: Install dependencies
-        run: flutter pub get
-
       - name: Ensure Android platform files exist
         run: |
           if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
+            rm -rf android
             flutter create --platforms=android --org com.aura.tube --project-name aura_tube .
           fi
 
-      - name: Add INTERNET permission if missing
+      - name: Add INTERNET permission safely
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
-            sed -i 's/<manifest/<manifest xmlns:android="http:\/\/schemas.android.com\/apk\/res\/android"/' "$MANIFEST"
-            sed -i '0,/<application/{s/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/}' "$MANIFEST"
-          fi
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
 
-      - name: Generate launcher icons
-        run: dart run flutter_launcher_icons
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          NS = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", NS)
 
-      - name: Build Debug APK
-        run: flutter build apk --debug
+          tree = ET.parse(path)
+          root = tree.getroot()
+          perm_key = f"{{{NS}}}name"
+          perm_val = "android.permission.INTERNET"
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: aura-tube-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          has_internet = any(
+              elem.tag == "uses-permission" and elem.attrib.get(perm_key) == perm_val
+              for elem in root.findall("uses-permission")
+          )
+          if not has_internet:
+              perm = ET.Element("uses-permission", {perm_key: perm_val})
+              root.insert(0, perm)
+
+          app = root.find("application")
+          if app is not None:
+              app.set(f"{{{NS}}}usesCleartextTraffic", "true")
+
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          PY
