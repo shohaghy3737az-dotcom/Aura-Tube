@@ -34,6 +34,33 @@ jobs:
             flutter create --platforms=android --org com.aura.tube --project-name aura_tube .
           fi
 
+      - name: Upgrade Kotlin Gradle plugin for shared_preferences
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          settings = Path("android/settings.gradle")
+          if settings.exists():
+              txt = settings.read_text(encoding="utf-8")
+              txt = re.sub(
+                  r'(id\s+"org\.jetbrains\.kotlin\.android"\s+version\s+")[^"]+(")',
+                  r'\g<1>1.9.24\2',
+                  txt,
+              )
+              settings.write_text(txt, encoding="utf-8")
+
+          build_gradle = Path("android/build.gradle")
+          if build_gradle.exists():
+              txt = build_gradle.read_text(encoding="utf-8")
+              txt = re.sub(
+                  r'(ext\.kotlin_version\s*=\s*[\'"])[^\']+([\'"])',
+                  r'\g<1>1.9.24\2',
+                  txt,
+              )
+              build_gradle.write_text(txt, encoding="utf-8")
+          PY
+
       - name: Add INTERNET permission safely
         run: |
           python3 - <<'PY'
