@@ -27,6 +27,17 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Patch Flutter 3.24 compatibility in lib/main.dart
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("lib/main.dart")
+          if p.exists():
+              s = p.read_text(encoding="utf-8", errors="ignore")
+              s = s.replace(".withValues(alpha:", ".withOpacity(")
+              p.write_text(s, encoding="utf-8")
+          PY
+
       - name: Ensure Android platform files exist
         run: |
           if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
