@@ -27,6 +27,20 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Ensure Android platform files exist
+        run: |
+          if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
+            flutter create --platforms=android --org com.aura.tube --project-name aura_tube .
+          fi
+
+      - name: Add INTERNET permission if missing
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's/<manifest/<manifest xmlns:android="http:\/\/schemas.android.com\/apk\/res\/android"/' "$MANIFEST"
+            sed -i '0,/<application/{s/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/}' "$MANIFEST"
+          fi
+
       - name: Generate launcher icons
         run: dart run flutter_launcher_icons
 
