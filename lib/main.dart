@@ -1228,7 +1228,7 @@ class _ProfileTabState extends State<ProfileTab> with SingleTickerProviderStateM
                   if (isRegister) ...[
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
-                      initialValue: accountType,
+                      value: accountType,
                       items: const [
                         DropdownMenuItem(value: 'Only Audience', child: Text('Only Audience')),
                         DropdownMenuItem(value: 'Creator', child: Text('Creator')),
@@ -1474,11 +1474,11 @@ class _LanguageDisplayScreenState extends State<LanguageDisplayScreen> {
         children: [
           const Text('Language, Region & Display', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 16),
-          DropdownButtonFormField<String>(initialValue: lang, items: const [DropdownMenuItem(value: 'বাংলা', child: Text('বাংলা')), DropdownMenuItem(value: 'English', child: Text('English'))], onChanged: (v) => setState(() => lang = v ?? lang)),
+          DropdownButtonFormField<String>(value: lang, items: const [DropdownMenuItem(value: 'বাংলা', child: Text('বাংলা')), DropdownMenuItem(value: 'English', child: Text('English'))], onChanged: (v) => setState(() => lang = v ?? lang)),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(initialValue: region, items: const [DropdownMenuItem(value: 'BD', child: Text('BD')), DropdownMenuItem(value: 'Global', child: Text('Global'))], onChanged: (v) => setState(() => region = v ?? region)),
+          DropdownButtonFormField<String>(value: region, items: const [DropdownMenuItem(value: 'BD', child: Text('BD')), DropdownMenuItem(value: 'Global', child: Text('Global'))], onChanged: (v) => setState(() => region = v ?? region)),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(initialValue: theme, items: const [DropdownMenuItem(value: 'Light (#ffffff)', child: Text('Light (#ffffff)'))], onChanged: (v) => setState(() => theme = v ?? theme)),
+          DropdownButtonFormField<String>(value: theme, items: const [DropdownMenuItem(value: 'Light (#ffffff)', child: Text('Light (#ffffff)'))], onChanged: (v) => setState(() => theme = v ?? theme)),
           const SizedBox(height: 18),
           SizedBox(width: 120, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: kBrandBlue), onPressed: () => Navigator.pop(context), child: const Text('Update'))),
         ],
